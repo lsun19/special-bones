@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>演示 C · SpecialBones 与袖子失真</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600;700&display=swap" rel="stylesheet" onerror="this.remove()" />
+  <style>
+  /* ===== 自包含样式（可独立部署，无需外部 CSS） ===== */
+  :root{--c-primary:#3B82F6;--c-cyan:#06B6D4;--c-cyan-bright:#22D3EE;--bg-0:#0F172A;--bg-2:#111827;--bg-panel:rgba(30,41,59,.6);--t-strong:#F1F5F9;--t-muted:#94A3B8;--c-danger:#EF4444;--c-warn:#F59E0B;--c-success:#22C55E;--grid-line:rgba(148,163,184,.10);--border-soft:rgba(148,163,184,.18);--radius:14px;--font:"Noto Sans","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);color:var(--t-strong);background:radial-gradient(1200px 600px at 15% -10%,rgba(59,130,246,.16),transparent 60%),radial-gradient(1000px 500px at 110% 10%,rgba(6,182,212,.14),transparent 55%),linear-gradient(180deg,var(--bg-0),var(--bg-2));background-attachment:fixed;min-height:100vh;line-height:1.6;font-size:15px;-webkit-font-smoothing:antialiased;}
+  body::before{content:"";position:fixed;inset:0;background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;mask-image:radial-gradient(ellipse 100% 80% at 50% 0%,black 40%,transparent 100%);}
+  .demo-nav{position:relative;z-index:1;display:flex;align-items:center;gap:14px;max-width:1120px;margin:0 auto;padding:22px 24px 0;}
+  .demo-nav .eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--c-cyan-bright);border:1px solid var(--border-soft);border-radius:999px;padding:5px 14px;background:rgba(34,211,238,.06);}
+  .demo-nav .title{font-size:14px;font-weight:600;}
+  .demo-head{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:18px 24px 8px;}
+  .demo-head h1{font-size:26px;font-weight:700;}
+  .demo-head .lead{color:var(--t-muted);margin-top:8px;max-width:840px;}
+  .stage{position:relative;z-index:1;display:grid;grid-template-columns:1.7fr 1fr;gap:24px;max-width:1120px;margin:18px auto 0;padding:0 24px 60px;}
+  .canvas-card,.control-card{background:var(--bg-panel);border:1px solid var(--border-soft);border-radius:var(--radius);padding:18px;backdrop-filter:blur(10px);}
+  .canvas-card{display:flex;flex-direction:column;}
+  .canvas-card canvas{width:100%;height:auto;display:block;border-radius:10px;background:var(--bg-2);}
+  .canvas-card .caption{color:var(--t-muted);font-size:12.5px;margin-top:12px;}
+  .control-card h4{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--c-cyan-bright);margin-bottom:14px;}
+  .ctl{margin-bottom:22px;}
+  .ctl label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;color:var(--t-strong);}
+  .ctl label .val{color:var(--c-cyan-bright);font-variant-numeric:tabular-nums;font-weight:600;}
+  input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:999px;background:linear-gradient(90deg,var(--c-primary),var(--c-cyan-bright));outline:none;cursor:pointer;}
+  input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:var(--t-strong);border:3px solid var(--c-cyan);box-shadow:0 0 10px rgba(34,211,238,.6);cursor:pointer;}
+  input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--t-strong);border:3px solid var(--c-cyan);box-shadow:0 0 10px rgba(34,211,238,.6);cursor:pointer;}
+  select{width:100%;padding:9px 12px;border-radius:8px;font-family:var(--font);font-size:13px;background:var(--bg-2);color:var(--t-strong);border:1px solid var(--border-soft);cursor:pointer;}
+  .btn{display:inline-block;padding:9px 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;background:linear-gradient(135deg,var(--c-primary),var(--c-cyan));color:#fff;border:none;transition:filter .2s,transform .1s;}
+  .btn:hover{filter:brightness(1.1);}.btn:active{transform:scale(.97);}
+  .btn.ghost{background:transparent;border:1px solid var(--border-soft);color:var(--t-muted);}
+  .readout{background:var(--bg-2);border:1px solid var(--border-soft);border-radius:10px;padding:14px;font-size:13px;}
+  .readout .row{display:flex;justify-content:space-between;padding:4px 0;}
+  .readout .row span:first-child{color:var(--t-muted);}
+  .readout .row span:last-child{font-variant-numeric:tabular-nums;color:var(--c-cyan-bright);font-weight:600;}
+  .note{font-size:12.5px;color:var(--t-muted);border-left:2px solid var(--c-cyan);padding-left:12px;margin-top:18px;}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:12px;color:var(--t-muted);}
+  .legend .item{display:flex;align-items:center;gap:6px;}
+  .legend .dot{width:10px;height:10px;border-radius:50%;}
+  code{background:var(--bg-2);padding:1px 5px;border-radius:4px;font-size:12px;color:var(--c-cyan-bright);}
+  footer{position:relative;z-index:1;text-align:center;color:var(--t-muted);font-size:12px;padding:30px 24px 50px;}
+  @media (max-width:900px){.stage{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <nav class="demo-nav">
+    <span class="eyebrow">Equipment Morph · 演示 C</span>
+    <span class="title">SpecialBones 与袖子失真</span>
+  </nav>
+
+  <header class="demo-head">
+    <h1>为什么袖子要单独列进 SpecialBones</h1>
+    <p class="lead">包围盒等比缩放（<code>MatchPointCloudByBones</code>）是按<strong>整具身体的整体比例</strong>去缩放装备的。但手臂（<code>upperarm_l/r</code>）的粗细、长短<strong>不一定和躯干同比例</strong>——壮汉躯干很宽、手臂只略粗。如果袖子也跟着"整体比例"走，就会被拉成不合身的样子。<code>SpecialBones</code> 的作用，就是让袖子改用<strong>手臂这根骨骼自己的局部变换</strong>来缩放，保住袖子的比例。下面左右对照：左=没过滤（跟整体比例），右=过滤了（用手臂局部比例）。</p>
+  </header>
+
+  <div class="stage">
+    <div class="canvas-card">
+      <canvas id="cv" width="680" height="430"></canvas>
+      <div class="legend">
+        <div class="item"><span class="dot" style="background:#64748B"></span>手臂（upperarm，真实粗细/长短）</div>
+        <div class="item"><span class="dot" style="background:#3B82F6"></span>袖子</div>
+        <div class="item"><span class="dot" style="background:#EF4444"></span>袖子绷穿（手臂顶出来）</div>
+        <div class="item"><span class="dot" style="background:#F59E0B"></span>袖子松垮 / 悬空</div>
+      </div>
+      <p class="caption"><strong>两边手臂是同一条手臂</strong>（同样的真实粗细与长短），区别只在袖子怎么算。<strong>左边</strong>袖子用"整具身体的整体缩放 g"——g 和手臂自身比例对不上时，袖子就过胖鼓包（悬空）、或过长盖住肘、或过短露前臂。<strong>右边</strong>袖子用"手臂骨骼局部比例"，永远贴合。拖动下面的"躯干整体缩放 g"，会看到<strong>只有左边在失真，右边纹丝不动</strong>。</p>
+    </div>
+
+    <div class="control-card">
+      <h4>控制</h4>
+      <div class="ctl">
+        <label>体型预设</label>
+        <select id="preset">
+          <option value="std">标准体型（全身同比例）</option>
+          <option value="broad" selected>壮硕（躯干很宽，手臂只略粗）</option>
+          <option value="tall">瘦高（个子高，手臂细长）</option>
+          <option value="petite">精瘦娇小</option>
+        </select>
+      </div>
+
+      <div class="ctl">
+        <label>躯干整体缩放 g（驱动左侧）<span class="val" id="gVal">1.50</span></label>
+        <input type="range" id="g" min="0.6" max="1.8" step="0.01" value="1.5" />
+      </div>
+
+      <div style="display:flex; gap:8px; margin:-6px 0 16px; flex-wrap:wrap;">
+        <button class="btn" id="auto">▶ 来回扫 g</button>
+        <button class="btn ghost" id="reset">回到预设</button>
+      </div>
+
+      <h4>手臂自身比例（真实需求）</h4>
+      <div class="readout">
+        <div class="row"><span>手臂粗细比例 R</span><span id="rR">1.20</span></div>
+        <div class="row"><span>手臂长短比例 L</span><span id="rL">1.05</span></div>
+      </div>
+
+      <h4 style="margin-top:18px;">左侧 · 没过滤 SpecialBones</h4>
+      <div class="readout">
+        <div class="row"><span>袖子粗细误差 (g/R−1)</span><span id="rErrR">0%</span></div>
+        <div class="row"><span>袖子长度误差 (g/L−1)</span><span id="rErrL">0%</span></div>
+        <div class="row"><span>结论</span><span id="rVerdict">—</span></div>
+      </div>
+
+      <p class="note"><b>关键直觉：</b>袖子合不合身，取决于它有没有用<strong>手臂自己的比例（R、L）</strong>。左边被迫用整体 g，只要 g≠R 或 g≠L 就失真；右边把手臂放进 <code>SpecialBones</code>、改用局部比例，所以 g 怎么变都合身。这正是这个参数存在的意义。</p>
+    </div>
+  </div>
+
+  <footer>演示 C · 切换体型 · 纯静态零依赖</footer>
+
+  <script>
+  (function () {
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+
+    // 手臂局部标准（arm-local 基准）
+    const stdLen = 190, stdR = 30, cloth = 12;
+    const fA = 0.12, fB = 0.70;      // 袖子覆盖手臂的局部区间
+    const midY = 212;
+    const taper = t => 1 - 0.18 * t; // 手臂从肩到肘略收
+
+    // 体型预设：L=手臂长短比例, R=手臂粗细比例, g=躯干整体缩放
+    const presets = {
+      std:    { L: 1.0,  R: 1.0,  g: 1.0  },
+      broad:  { L: 1.05, R: 1.2,  g: 1.5  },
+      tall:   { L: 1.32, R: 0.96, g: 1.18 },
+      petite: { L: 0.9,  R: 0.72, g: 0.82 }
+    };
+
+    let L = 1.05, R = 1.2, g = 1.5;
+    let auto = false, adir = 1, araf = null;
+
+    function armRadiusAt(t, r) { return stdR * r * taper(t); }
+
+    // 画手臂（两侧 pane 共用：同一条真实手臂）
+    function drawArm(pivotX, r, len, label) {
+      // 肩、肘的圆角
+      ctx.fillStyle = 'rgba(100,116,139,0.5)';
+      ctx.beginPath(); ctx.arc(pivotX, midY, armRadiusAt(0, r), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(pivotX + len, midY, armRadiusAt(1, r), 0, Math.PI * 2); ctx.fill();
+      // 手臂主体
+      ctx.beginPath();
+      const NS = 28;
+      for (let i = 0; i <= NS; i++) { const t = i / NS; ctx.lineTo(pivotX + t * len, midY - armRadiusAt(t, r)); }
+      for (let i = NS; i >= 0; i--) { const t = i / NS; ctx.lineTo(pivotX + t * len, midY + armRadiusAt(t, r)); }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(100,116,139,0.5)'; ctx.fill();
+      ctx.strokeStyle = '#64748B'; ctx.lineWidth = 1.5; ctx.stroke();
+      // 肘部参考线（袖子应止于此）
+      const elbowX = pivotX + fB * len;
+      ctx.strokeStyle = 'rgba(148,163,184,0.45)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(elbowX, midY - armRadiusAt(fB, r) - 16); ctx.lineTo(elbowX, midY + armRadiusAt(fB, r) + 16); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(148,163,184,0.7)'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('袖口应到此', elbowX, midY + armRadiusAt(fB, r) + 28);
+      // 肩标
+      ctx.fillStyle = 'rgba(148,163,184,0.7)';
+      ctx.fillText('肩', pivotX, midY - armRadiusAt(0, r) - 8);
+    }
+
+    // 画袖子带 + 失真标记
+    // innerFn/outerFn: 给定屏幕 x 返回该处袖子内/外半径; xs/xe: 袖子屏幕 x 范围
+    // armR0: 真实手臂在该 pane 的 (pivotX,len,r)，用于比对穿模/悬空
+    function drawSleeve(pivotX, len, r, innerFn, outerFn, xs, xe, markErr) {
+      const NS = 40;
+      const top = [], bot = [];
+      for (let i = 0; i <= NS; i++) {
+        const x = xs + (xe - xs) * i / NS;
+        const ir = innerFn(x), or = outerFn(x);
+        top.push([x, ir, or]); bot.push([x, ir, or]);
+      }
+      // 上侧袖子带
+      ctx.beginPath();
+      for (let i = 0; i <= NS; i++) ctx.lineTo(top[i][0], midY - top[i][2]);
+      for (let i = NS; i >= 0; i--) ctx.lineTo(top[i][0], midY - top[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(59,130,246,0.5)'; ctx.fill();
+      ctx.strokeStyle = '#3B82F6'; ctx.lineWidth = 1.4; ctx.stroke();
+      // 下侧袖子带
+      ctx.beginPath();
+      for (let i = 0; i <= NS; i++) ctx.lineTo(bot[i][0], midY + bot[i][1]);
+      for (let i = NS; i >= 0; i--) ctx.lineTo(bot[i][0], midY + bot[i][2]);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(59,130,246,0.5)'; ctx.fill();
+      ctx.strokeStyle = '#3B82F6'; ctx.lineWidth = 1.4; ctx.stroke();
+
+      if (!markErr) return;
+      // 失真标记：在袖子覆盖范围内，比对袖子内壁 vs 真实手臂表面
+      for (let i = 0; i <= NS; i++) {
+        const x = xs + (xe - xs) * i / NS;
+        const t = (x - pivotX) / len;
+        if (t < 0 || t > 1) continue;            // 超出手臂（如袖子过长越过肘）跳过比对
+        const armR = armRadiusAt(t, r);
+        const ir = innerFn(x);
+        if (ir - armR > 3) {                      // 袖子内壁在手臂外 → 松垮/悬空
+          ctx.strokeStyle = 'rgba(245,158,11,0.9)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(x, midY - armR); ctx.lineTo(x, midY - ir); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x, midY + armR); ctx.lineTo(x, midY + ir); ctx.stroke();
+        } else if (armR - ir > 2) {               // 手臂表面在袖子内壁外 → 绷穿
+          ctx.strokeStyle = 'rgba(239,68,68,0.95)'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(x, midY - ir); ctx.lineTo(x, midY - armR); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x, midY + ir); ctx.lineTo(x, midY + armR); ctx.stroke();
+        }
+      }
+    }
+
+    function paneTitle(cx, text, good) {
+      ctx.fillStyle = good ? 'rgba(34,197,94,0.16)' : 'rgba(239,68,68,0.16)';
+      const w = 250, x = cx - w / 2, y = 14;
+      roundRect(x, y, w, 26, 13); ctx.fill();
+      ctx.fillStyle = good ? '#86efac' : '#fca5a5';
+      ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(text, cx, y + 17);
+    }
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      // 分隔线
+      ctx.strokeStyle = 'rgba(148,163,184,0.25)'; ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(W / 2, 50); ctx.lineTo(W / 2, H - 20); ctx.stroke(); ctx.setLineDash([]);
+
+      const armLen = stdLen * L;
+      const clothLocal = cloth * R;
+
+      // ---- 左 pane：没过滤（袖子用整体 g）----
+      const lpx = 56;
+      paneTitle(W * 0.25, '没过滤 SpecialBones · 袖子跟整体比例', false);
+      drawArm(lpx, R, armLen);
+      // 袖子几何 = 标准袖子按 g 整体缩放，从肩出发
+      const nStart = lpx + fA * stdLen * g;
+      const nEnd = lpx + fB * stdLen * g;
+      const nInner = x => { const u = (x - nStart) / (nEnd - nStart); const tStd = fA + (fB - fA) * u; return stdR * taper(tStd) * g; };
+      const nOuter = x => { const u = (x - nStart) / (nEnd - nStart); const tStd = fA + (fB - fA) * u; return (stdR * taper(tStd) + cloth) * g; };
+      drawSleeve(lpx, armLen, R, nInner, nOuter, nStart, nEnd, true);
+
+      // ---- 右 pane：过滤（袖子用手臂局部比例）----
+      const rpx = W / 2 + 56;
+      paneTitle(W * 0.75, '过滤 SpecialBones · 袖子用手臂局部比例', true);
+      drawArm(rpx, R, armLen);
+      const cStart = rpx + fA * armLen;
+      const cEnd = rpx + fB * armLen;
+      const cInner = x => { const t = (x - rpx) / armLen; return armRadiusAt(t, R); };
+      const cOuter = x => { const t = (x - rpx) / armLen; return armRadiusAt(t, R) + clothLocal; };
+      drawSleeve(rpx, armLen, R, cInner, cOuter, cStart, cEnd, true);
+
+      updateReadout();
+    }
+
+    function updateReadout() {
+      document.getElementById('gVal').textContent = g.toFixed(2);
+      document.getElementById('rR').textContent = R.toFixed(2);
+      document.getElementById('rL').textContent = L.toFixed(2);
+      const errR = (g / R - 1) * 100;
+      const errL = (g / L - 1) * 100;
+      const eR = document.getElementById('rErrR'), eL = document.getElementById('rErrL');
+      eR.textContent = (errR >= 0 ? '+' : '') + errR.toFixed(0) + '%';
+      eL.textContent = (errL >= 0 ? '+' : '') + errL.toFixed(0) + '%';
+      eR.style.color = Math.abs(errR) > 8 ? '#fca5a5' : '#86efac';
+      eL.style.color = Math.abs(errL) > 8 ? '#fca5a5' : '#86efac';
+
+      const parts = [];
+      if (errR > 8) parts.push('袖子过胖·松垮悬空');
+      else if (errR < -8) parts.push('袖子过紧·手臂绷穿');
+      if (errL > 8) parts.push('过长·盖住肘');
+      else if (errL < -8) parts.push('过短·露前臂');
+      const v = document.getElementById('rVerdict');
+      if (parts.length === 0) { v.textContent = '合身'; v.style.color = '#86efac'; }
+      else { v.textContent = parts.join(' / '); v.style.color = '#fca5a5'; }
+    }
+
+    const gSlider = document.getElementById('g');
+    function setG(v) { g = v; gSlider.value = v; draw(); }
+
+    document.getElementById('preset').addEventListener('change', e => {
+      const p = presets[e.target.value]; L = p.L; R = p.R; stopAuto(); setG(p.g);
+    });
+    gSlider.addEventListener('input', e => { stopAuto(); setG(parseFloat(e.target.value)); });
+    document.getElementById('reset').addEventListener('click', () => {
+      const p = presets[document.getElementById('preset').value]; L = p.L; R = p.R; stopAuto(); setG(p.g);
+    });
+
+    function stopAuto() { auto = false; document.getElementById('auto').textContent = '▶ 来回扫 g'; if (araf) cancelAnimationFrame(araf); }
+    document.getElementById('auto').addEventListener('click', function () {
+      auto = !auto; this.textContent = auto ? '⏸ 暂停' : '▶ 来回扫 g';
+      if (auto) araf = requestAnimationFrame(atick);
+    });
+    function atick() { if (!auto) return; let v = g + 0.006 * adir; if (v >= 1.8) { v = 1.8; adir = -1; } else if (v <= 0.6) { v = 0.6; adir = 1; } setG(v); araf = requestAnimationFrame(atick); }
+
+    draw();
+  })();
+  </script>
+</body>
+</html>
